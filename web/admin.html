@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Product Studio — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/admin.css" />
+</head>
+<body>
+  <!-- LOGIN GATE -->
+  <div id="admin-login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M12 3L3 20h18L12 3Z" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1>AI Product Studio</h1>
+      <p>Sign in to manage showroom products, knowledge bases, live demos, and analytics.</p>
+      <form id="form-login">
+        <label for="login-password">Admin Password / PIN</label>
+        <input type="password" id="login-password" placeholder="Enter Admin password" required autofocus />
+        <div id="login-error" class="login-err hidden"></div>
+        <button type="submit" class="btn-primary full">Sign In to Admin Panel →</button>
+      </form>
+      <div class="login-hint">Configured via <code>ADMIN_PASSWORD</code> in <code>.env</code> (default: <code>admin123</code>).</div>
+    </div>
+  </div>
+
+  <!-- MAIN ADMIN SHELL -->
+  <div id="admin-app" class="admin-shell hidden">
+    <!-- DEEP NAVY LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="sb-logo">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 3L3 20h18L12 3Z" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>AI Product Studio</span>
+      </div>
+
+      <nav class="sb-nav" id="sb-nav">
+        <button type="button" class="sb-item active" data-page="dashboard">Dashboard</button>
+        <button type="button" class="sb-item" data-page="catalogue">Product Catalogue</button>
+        <button type="button" class="sb-item" data-page="knowledge">Knowledge Base</button>
+        <button type="button" class="sb-item" data-page="demos">Demo Studio</button>
+        <button type="button" class="sb-item" data-page="history">History &amp; Logs</button>
+        <button type="button" class="sb-item" data-page="analytics">Analytics</button>
+        <button type="button" class="sb-item" data-page="settings">Settings</button>
+      </nav>
+
+      <div class="sb-footer">
+        <a href="/" target="_blank" class="sb-link">↗ Open Customer TV View</a>
+        <button type="button" class="sb-item logout" id="btn-logout">Logout</button>
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE -->
+    <div class="workspace">
+      <header class="ws-topbar">
+        <div class="ws-title" id="ws-page-title">Dashboard Overview</div>
+        <div class="ws-user">
+          <img src="/static/assets/presenter_female.jpg" alt="Admin" class="ws-avatar" />
+          <span>Admin</span>
+        </div>
+      </header>
+
+      <main class="ws-content">
+        <!-- 4. DASHBOARD OVERVIEW -->
+        <section id="page-dashboard" class="a-page active">
+          <div class="page-head-row">
+            <div>
+              <h2>Dashboard Overview</h2>
+              <p class="sub">Welcome back! Here's your live showroom summary.</p>
+            </div>
+            <div class="period-pills" id="dash-period-pills">
+              <button type="button" class="p-pill active" data-period="daily">Daily</button>
+              <button type="button" class="p-pill" data-period="monthly">Monthly</button>
+              <button type="button" class="p-pill" data-period="yearly">Yearly</button>
+              <button type="button" class="p-pill" data-period="all">All Time</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card purple">
+              <div class="kpi-ico">👁</div>
+              <div>
+                <div class="kpi-val" id="kpi-views">0</div>
+                <div class="kpi-lbl">Product Views</div>
+              </div>
+            </div>
+            <div class="kpi-card blue">
+              <div class="kpi-ico">💬</div>
+              <div>
+                <div class="kpi-val" id="kpi-sessions">0</div>
+                <div class="kpi-lbl">Sessions</div>
+              </div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-ico">❓</div>
+              <div>
+                <div class="kpi-val" id="kpi-questions">0</div>
+                <div class="kpi-lbl">Questions</div>
+              </div>
+            </div>
+            <div class="kpi-card amber">
+              <div class="kpi-ico">★</div>
+              <div>
+                <div class="kpi-val" id="kpi-rating">4.8/5</div>
+                <div class="kpi-lbl">Customer Rating</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-split">
+            <div class="w-card">
+              <div class="card-top">
+                <h3>Usage Trend</h3>
+                <div class="legend">
+                  <span><i class="dot blue"></i>Views</span>
+                  <span><i class="dot purple"></i>Sessions</span>
+                </div>
+              </div>
+              <div id="trend-chart-wrap" class="chart-wrap"></div>
+            </div>
+
+            <div class="w-card">
+              <h3>Top Products</h3>
+              <div id="dash-top-products" class="top-prod-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PRODUCT CATALOGUE MANAGER -->
+        <section id="page-catalogue" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Product Catalogue</h2>
+              <p class="sub">Add, edit, upload real product photos, or remove products from the Customer TV View.</p>
+            </div>
+            <button type="button" class="btn-primary" id="btn-add-product">+ Add Product</button>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="cat-search" class="f-input" placeholder="Search products..." />
+            <select id="cat-filter" class="f-select"></select>
+            <select id="cat-sort" class="f-select">
+              <option value="default">Sort: Featured</option>
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+          </div>
+
+          <div id="admin-prod-grid" class="prod-grid"></div>
+        </section>
+
+        <!-- 6. KNOWLEDGE BASE & RAG LAB -->
+        <section id="page-knowledge" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Knowledge Base</h2>
+              <p class="sub">Upload manuals (PDF, TXT, MD) or paste notes per product and test cross-lingual retrieval live.</p>
+            </div>
+            <select id="kb-prod-select" class="f-select wide"></select>
+          </div>
+
+          <div class="split-2">
+            <div class="w-card">
+              <div class="dropzone" id="kb-dropzone">
+                <div class="dz-icon">☁</div>
+                <strong>Upload Documents</strong>
+                <span>PDF, TXT, MD (max 10 MB)</span>
+                <input type="file" id="kb-file-input" accept=".pdf,.txt,.md" />
+                <button type="button" class="btn-primary sm" id="btn-kb-upload">Upload &amp; Index</button>
+              </div>
+
+              <div class="kb-stats-row">
+                <div><span>Total Documents</span><strong id="kb-stat-docs">0</strong></div>
+                <div><span>Total Chunks</span><strong id="kb-stat-chunks">0</strong></div>
+                <div><span>Last Updated</span><strong id="kb-stat-updated">—</strong></div>
+              </div>
+
+              <h4 class="mini-h">Or Paste Product Notes Directly</h4>
+              <input type="text" id="kb-text-title" class="f-input full" placeholder="Title (e.g., warranty_and_offers)" />
+              <textarea id="kb-text-body" class="f-textarea" rows="3" placeholder="Paste specs, pricing, offers or FAQs in English or Hindi..."></textarea>
+              <button type="button" class="btn-soft sm" id="btn-kb-save-text">Index Pasted Text</button>
+
+              <h4 class="mini-h">Indexed Documents</h4>
+              <div id="kb-doc-list" class="simple-list"></div>
+            </div>
+
+            <div class="w-card">
+              <h3>Test Retrieval</h3>
+              <p class="sub" style="margin-bottom:10px;">Ask in English, Hindi, or Hinglish to verify what the AI sees.</p>
+              <textarea id="rag-query" class="f-textarea" rows="3" placeholder="Ask a question...">Is TV mein gaming ke liye kaunsa feature hai?</textarea>
+              <div style="display:flex;justify-content:flex-end;margin:8px 0 14px;">
+                <button type="button" class="btn-primary" id="btn-rag-run">Run Test →</button>
+              </div>
+              <h4 class="mini-h">Results:</h4>
+              <div id="rag-result-box" class="rag-result-box">Run a retrieval test to inspect grounded evidence &amp; confidence.</div>
+              <div id="rag-sources-list" class="simple-list" style="margin-top:10px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. DEMO STUDIO & OPTIONAL MP4 -->
+        <section id="page-demos" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Demo Studio</h2>
+              <p class="sub">Configure bilingual interactive demo stages, upload stage images, and optionally export EN/HI MP4s.</p>
+            </div>
+            <button type="button" class="btn-primary" id="btn-save-demo-scenes">Save Stages</button>
+          </div>
+
+          <div class="demo-studio-grid">
+            <div class="w-card">
+              <h4>Select Product</h4>
+              <select id="demo-prod-select" class="f-select full" style="margin-bottom:12px;"></select>
+              <div class="studio-preview-box">
+                <img id="demo-prod-preview" src="/static/assets/prod_smart_tv.jpg" alt="Preview" />
+              </div>
+              <div class="bg-picker-box">
+                <label class="mini-lbl">Showroom Scene Background</label>
+                <div class="bg-preview-mini">
+                  <img id="demo-bg-preview" src="/static/assets/showroom_living_room.jpg" alt="Scene Background" />
+                </div>
+                <select id="demo-bg-preset" class="f-select full" style="margin-bottom:6px;"></select>
+                <label class="btn-soft sm full" style="text-align:center;cursor:pointer;">
+                  Upload Custom Room / Lifestyle Photo
+                  <input type="file" id="demo-bg-upload" accept=".jpg,.jpeg,.png,.webp" class="hidden" />
+                </label>
+                <small class="sub" style="display:block;margin-top:4px;font-size:0.72rem;">E.g., Bedroom for AC, Kitchen for Fridge, On-Ear for Earbuds</small>
+              </div>
+              <div class="mp4-controls">
+                <label>Export Language</label>
+                <select id="mp4-lang" class="f-select full">
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+                <label>Presenter Voice</label>
+                <select id="mp4-gender" class="f-select full">
+                  <option value="female">Female Presenter</option>
+                  <option value="male">Male Presenter</option>
+                </select>
+                <button type="button" class="btn-primary full" id="btn-generate-mp4">Generate Demo MP4 →</button>
+              </div>
+              <div id="mp4-status-wrap" class="hidden" style="margin-top:12px;">
+                <div class="progress-label"><span id="mp4-msg">Queued...</span><strong id="mp4-pct">0%</strong></div>
+                <div class="progress-bar"><div id="mp4-fill"></div></div>
+              </div>
+              <div id="mp4-player-wrap" class="hidden" style="margin-top:12px;">
+                <video id="mp4-video" controls style="width:100%;border-radius:10px;"></video>
+                <a id="mp4-dl" class="btn-soft sm full" download style="margin-top:6px;text-align:center;">↓ Download MP4</a>
+              </div>
+            </div>
+
+            <div class="w-card">
+              <div class="card-top">
+                <h3>Demo Script (Bilingual)</h3>
+                <div class="period-pills">
+                  <button type="button" class="p-pill active" id="demo-lang-en">English</button>
+                  <button type="button" class="p-pill" id="demo-lang-hi">Hindi</button>
+                </div>
+              </div>
+              <div id="demo-stages-editor" class="stages-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. HISTORY & VIEW LOGS -->
+        <section id="page-history" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Conversation History &amp; View Logs</h2>
+              <p class="sub">Inspect customer voice queries and product views by day, month, or year.</p>
+            </div>
+            <div class="hist-actions">
+              <select id="hist-period" class="f-select">
+                <option value="daily">Today</option>
+                <option value="monthly">This Month</option>
+                <option value="yearly">This Year</option>
+                <option value="all" selected>All Time</option>
+              </select>
+              <select id="hist-product" class="f-select"></select>
+              <button type="button" class="btn-soft" id="btn-export-csv">↓ Export CSV</button>
+            </div>
+          </div>
+
+          <div class="period-pills" style="margin-bottom:14px;">
+            <button type="button" class="p-pill active" id="hist-tab-conv">Conversations</button>
+            <button type="button" class="p-pill" id="hist-tab-views">Product Views</button>
+          </div>
+
+          <div class="w-card">
+            <div class="table-wrap">
+              <table class="a-table" id="hist-table-conv">
+                <thead>
+                  <tr><th>Time</th><th>Product</th><th>Language</th><th>Question</th><th>Demo Action</th><th>Status</th></tr>
+                </thead>
+                <tbody id="hist-conv-tbody"></tbody>
+              </table>
+              <table class="a-table hidden" id="hist-table-views">
+                <thead>
+                  <tr><th>Time</th><th>Product</th><th>Category</th><th>Language</th><th>Source</th></tr>
+                </thead>
+                <tbody id="hist-views-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ANALYTICS DEEP DIVE -->
+        <section id="page-analytics" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Detailed Analytics</h2>
+              <p class="sub">Understand Hindi vs English customer usage, intents, latency, and unanswered questions.</p>
+            </div>
+            <select id="an-period" class="f-select">
+              <option value="daily">Daily (Today)</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="all" selected>All Time</option>
+            </select>
+          </div>
+          <div class="split-2">
+            <div class="w-card">
+              <h3>Language Usage (EN / HI / Hinglish)</h3>
+              <div id="an-lang-bars" class="bar-stack"></div>
+              <h4 class="mini-h" style="margin-top:18px;">Performance Metrics</h4>
+              <div id="an-perf-grid" class="perf-grid"></div>
+            </div>
+            <div class="w-card">
+              <h3>Top Customer Intents</h3>
+              <div id="an-intent-bars" class="bar-stack"></div>
+              <h4 class="mini-h" style="margin-top:18px;">Unanswered / Abstained Questions</h4>
+              <div id="an-unanswered" class="simple-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. SETTINGS -->
+        <section id="page-settings" class="a-page">
+          <div class="page-head-row">
+            <div>
+              <h2>Settings</h2>
+              <p class="sub">Configure default showroom language, voice, AI controls, and inspect system health.</p>
+            </div>
+          </div>
+          <div class="settings-layout">
+            <div class="w-card settings-menu">
+              <button type="button" class="sm-item active" data-stab="ai">AI Configuration</button>
+              <button type="button" class="sm-item" data-stab="general">General &amp; Kiosk</button>
+              <button type="button" class="sm-item" data-stab="health">System Health</button>
+            </div>
+            <div class="w-card">
+              <div id="stab-ai" class="stab-panel active">
+                <h3>AI Configuration</h3>
+                <div class="form-row-2">
+                  <div class="f-group">
+                    <label>Default Language</label>
+                    <select id="set-lang" class="f-select full">
+                      <option value="auto">Auto (Multilingual)</option>
+                      <option value="en">English</option>
+                      <option value="hi">हिन्दी (Hindi)</option>
+                      <option value="de">Deutsch (German)</option>
+                      <option value="fr">Français (French)</option>
+                      <option value="es">Español (Spanish)</option>
+                    </select>
+                  </div>
+                  <div class="f-group">
+                    <label>Default TTS Voice</label>
+                    <select id="set-voice" class="f-select full"></select>
+                  </div>
+                </div>
+                <div class="toggle-row">
+                  <span>Enable Live Demo</span>
+                  <input type="checkbox" id="set-enable-demo" class="switch" />
+                </div>
+                <div class="toggle-row">
+                  <span>Allow Customer Interrupt (Barge-In)</span>
+                  <input type="checkbox" id="set-allow-interrupt" class="switch" />
+                </div>
+                <div class="toggle-row">
+                  <span>Save Conversation History</span>
+                  <input type="checkbox" id="set-save-conv" class="switch" />
+                </div>
+                <div class="toggle-row">
+                  <span>Enable D-ID Real-Human Talking Avatar (uses trial credits, cached locally)</span>
+                  <input type="checkbox" id="set-did-avatar" class="switch" />
+                </div>
+              </div>
+
+              <div id="stab-general" class="stab-panel">
+                <h3>General &amp; Kiosk Behavior</h3>
+                <div class="form-row-2">
+                  <div class="f-group">
+                    <label>Default Presenter Gender</label>
+                    <select id="set-gender" class="f-select full">
+                      <option value="female">Female Presenter</option>
+                      <option value="male">Male Presenter</option>
+                    </select>
+                  </div>
+                  <div class="f-group">
+                    <label>TV Idle Reset (seconds)</label>
+                    <input type="number" id="set-idle" class="f-input full" min="0" max="1800" value="120" />
+                  </div>
+                </div>
+                <p class="sub">Set Idle Reset to <code>0</code> to keep demos open indefinitely on the showroom TV.</p>
+              </div>
+
+              <div id="stab-health" class="stab-panel">
+                <h3>System Health &amp; Providers</h3>
+                <div id="set-health-grid" class="health-grid"></div>
+              </div>
+
+              <div style="display:flex;justify-content:flex-end;margin-top:20px;">
+                <button type="button" class="btn-primary" id="btn-save-settings">Save Settings →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT PRODUCT -->
+  <div id="modal-product" class="a-modal hidden">
+    <div class="a-modal-card">
+      <div class="a-modal-head">
+        <h3 id="mp-title">Add Product</h3>
+        <button type="button" class="a-close" data-close="modal-product">✕</button>
+      </div>
+      <form id="form-product" class="a-modal-body">
+        <input type="hidden" id="mp-key" />
+        <div class="form-row-2">
+          <div class="f-group"><label>Product Name *</label><input type="text" id="mp-name" class="f-input full" required /></div>
+          <div class="f-group"><label>Category</label><select id="mp-cat" class="f-select full"></select></div>
+        </div>
+        <div class="form-row-2">
+          <div class="f-group"><label>Brand</label><input type="text" id="mp-brand" class="f-input full" /></div>
+          <div class="f-group"><label>Price Display</label><input type="text" id="mp-price" class="f-input full" placeholder="₹49,990" /></div>
+        </div>
+        <div class="f-group"><label>Short Tagline</label><input type="text" id="mp-tagline" class="f-input full" /></div>
+        <div class="f-group">
+          <label>Real Product Photo (JPG / PNG / WebP)</label>
+          <input type="file" id="mp-image" accept=".jpg,.jpeg,.png,.webp" class="f-input full" />
+        </div>
+        <div class="f-group" id="mp-notes-wrap">
+          <label>Initial Knowledge Base Details (English or Hindi)</label>
+          <textarea id="mp-notes" class="f-textarea" rows="4" placeholder="Paste specs, price, warranty, and FAQs..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn-soft" data-close="modal-product">Cancel</button>
+          <button type="submit" class="btn-primary">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="a-toast" class="a-toast hidden"></div>
+  <script src="/static/admin.js"></script>
+</body>
+</html>

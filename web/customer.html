@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Product Experience — Live Interactive Showroom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/customer.css?v=3col3" />
+</head>
+<body>
+  <!-- ================================================================= -->
+  <!-- 1. WELCOME / ATTRACT SCREEN                                       -->
+  <!-- ================================================================= -->
+  <section id="screen-welcome" class="kiosk-screen active">
+    <div class="welcome-bg" style="background-image: url('/static/assets/kiosk_hero_presenter.jpg');"></div>
+    <div class="welcome-scrim"></div>
+
+    <header class="kiosk-header transparent">
+      <div class="k-brand">
+        <div class="k-logo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 3L3 20h18L12 3Z" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>AI Product Experience</span>
+      </div>
+
+      <div class="lang-dd-wrap">
+        <button type="button" class="lang-dd-btn" data-lang-dd-toggle>
+          <span>🌐</span>
+          <span class="lang-dd-label">Languages</span>
+          <span class="dd-caret">▾</span>
+        </button>
+        <div class="lang-dd-menu hidden">
+          <button type="button" class="lang-dd-item active" data-lang="en">🇬🇧 English</button>
+          <button type="button" class="lang-dd-item" data-lang="hi">🇮🇳 हिन्दी (Hindi)</button>
+          <button type="button" class="lang-dd-item" data-lang="de">🇩🇪 Deutsch (German)</button>
+          <button type="button" class="lang-dd-item" data-lang="fr">🇫🇷 Français (French)</button>
+          <button type="button" class="lang-dd-item" data-lang="es">🇪🇸 Español (Spanish)</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="welcome-content">
+      <div class="welcome-left">
+        <h1 id="w-title">Welcome!</h1>
+        <p id="w-subtitle">Tap to explore &amp;<br/>talk to our AI Product Expert</p>
+        <button type="button" class="btn-cta-hero" id="btn-start-exploring">
+          <span id="w-cta">Start Exploring</span> <span>→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================= -->
+  <!-- 2. PRODUCT CATALOGUE                                              -->
+  <!-- ================================================================= -->
+  <section id="screen-catalogue" class="kiosk-screen">
+    <header class="kiosk-header solid">
+      <div class="k-brand" id="cat-brand-home" role="button" tabindex="0">
+        <div class="k-logo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 3L3 20h18L12 3Z" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>AI Product Experience</span>
+      </div>
+
+      <div class="k-search-wrap">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input type="text" id="k-search-input" placeholder="Search for products.." autocomplete="off" />
+      </div>
+
+      <div class="k-header-actions">
+        <div class="lang-dd-wrap">
+          <button type="button" class="lang-dd-btn compact" data-lang-dd-toggle>
+            <span>🌐</span>
+            <span class="lang-dd-label">English</span>
+            <span class="dd-caret">▾</span>
+          </button>
+          <div class="lang-dd-menu hidden">
+            <button type="button" class="lang-dd-item active" data-lang="en">🇬🇧 English</button>
+            <button type="button" class="lang-dd-item" data-lang="hi">🇮🇳 हिन्दी (Hindi)</button>
+            <button type="button" class="lang-dd-item" data-lang="de">🇩🇪 Deutsch (German)</button>
+            <button type="button" class="lang-dd-item" data-lang="fr">🇫🇷 Français (French)</button>
+            <button type="button" class="lang-dd-item" data-lang="es">🇪🇸 Español (Spanish)</button>
+          </div>
+        </div>
+        <button type="button" class="icon-home-btn" id="btn-cat-home" title="Welcome Screen">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="cat-body">
+      <div class="cat-surface">
+        <div class="cat-pills" id="k-category-pills"></div>
+        <div class="cat-grid" id="k-product-grid"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================================================================= -->
+  <!-- 3. 3-COLUMN LIVE DEMO ROOM (INFO | PRESENTER | PRODUCT)           -->
+  <!-- ================================================================= -->
+  <section id="screen-demo" class="kiosk-screen demo-live-root">
+    <!-- Subtle Ambient Showroom Backdrop (NO oversized presenter image!) -->
+    <div class="live-ambient-bg" aria-hidden="true"></div>
+
+    <!-- TOP BAR -->
+    <header class="live-topbar">
+      <div class="ltb-left">
+        <button type="button" class="ltb-icon-btn" id="btn-demo-back" title="Back to Products">←</button>
+        <div class="ltb-sparkle" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/>
+          </svg>
+        </div>
+        <div class="ltb-brand">AI Product<br/>Experience</div>
+      </div>
+
+      <div class="ltb-right">
+        <div class="lang-dd-wrap">
+          <button type="button" class="lang-dd-btn live-lang-pill" data-lang-dd-toggle>
+            <span>🌐</span>
+            <span class="lang-dd-label">English</span>
+            <span class="dd-caret">▾</span>
+          </button>
+          <div class="lang-dd-menu hidden">
+            <button type="button" class="lang-dd-item active" data-lang="en">🇬🇧 English</button>
+            <button type="button" class="lang-dd-item" data-lang="hi">🇮🇳 हिन्दी (Hindi)</button>
+            <button type="button" class="lang-dd-item" data-lang="de">🇩🇪 Deutsch (German)</button>
+            <button type="button" class="lang-dd-item" data-lang="fr">🇫🇷 Français (French)</button>
+            <button type="button" class="lang-dd-item" data-lang="es">🇪🇸 Español (Spanish)</button>
+          </div>
+        </div>
+        <button type="button" class="ltb-icon-btn" id="btn-demo-home" title="New Customer">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN CSS GRID -->
+    <main class="demo-three-col" id="showroom-scene">
+      <!-- COLUMN 1 — LEFT: Compact Product Info & Features -->
+      <aside class="col-product-info">
+        <div class="cpi-head">
+          <h1 class="live-prod-title" id="d-product-name">Product</h1>
+          <div class="live-prod-sub" id="d-product-price"></div>
+        </div>
+        <div class="feature-glass-rail" id="d-feature-rail"></div>
+      </aside>
+
+      <!-- COLUMN 2 — CENTER: Single Waist-Up AI Live Presenter -->
+      <div class="col-presenter">
+        <div class="presenter-stage-frame" id="d-presenter-frame">
+          <img id="d-presenter-img" src="/static/assets/presenter_showroom_waist.jpg" alt="AI Live Presenter" class="presenter-photo" />
+          <video id="d-avatar-video" class="presenter-video hidden" playsinline webkit-playsinline preload="auto"></video>
+          <div class="presenter-bottom-glow" aria-hidden="true"></div>
+          <button type="button" id="avatar-play-btn" class="avatar-autoplay-pill hidden">
+            <span>▶</span>
+            <span>Tap to Play Voice &amp; Video</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- COLUMN 3 — RIGHT: Large Product Showcase Stage -->
+      <div class="col-product-stage">
+        <div class="product-niche" id="d-product-niche">
+          <div class="showroom-mood-overlay" id="d-mood-overlay"></div>
+          <div class="stage-callout live-callout" id="d-stage-callout">
+            <span class="sc-title" id="d-stage-badge">4K UHD</span>
+            <span class="sc-sub" id="d-stage-metric">₹1,29,990</span>
+          </div>
+          <div class="wall-mount-card" id="d-wall-mount">
+            <img id="d-product-photo" src="/static/assets/prod_smart_tv_cut.png" alt="Product" class="wall-mount-img" />
+          </div>
+          <div class="niche-shelf" aria-hidden="true"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- SUBTITLE ROW (Clean, zero overlap; toggled by CC Subtitles!) -->
+    <div class="live-subtitle-wrap" id="d-subtitle-wrap">
+      <div class="live-subtitle-pill">
+        <span class="sub-wave-icon" id="d-mini-waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span id="d-caption-text">Welcome! Starting your live product demo...</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM GLOWING BLUE-VIOLET WAVE DOCK -->
+    <footer class="live-wave-dock">
+      <svg class="dock-wave-svg" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dockWaveGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.55"/>
+            <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.8"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.55"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,78 C240,18 460,126 720,66 C980,8 1200,118 1440,56 L1440,160 L0,160 Z" fill="rgba(29, 44, 108, 0.55)"/>
+        <path d="M0,78 C240,18 460,126 720,66 C980,8 1200,118 1440,56" fill="none" stroke="url(#dockWaveGrad)" stroke-width="2.5"/>
+        <path d="M0,104 C280,148 520,42 780,98 C1040,152 1240,46 1440,94" fill="none" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1.6"/>
+      </svg>
+
+      <div class="lwd-inner">
+        <!-- LEFT CONTROLS -->
+        <div class="lwd-side lwd-left">
+          <button type="button" class="lwd-pill" id="btn-d-stop">⏸ Pause Demo</button>
+          <button type="button" class="lwd-pill secondary-desk" id="btn-d-compare">⚖ Compare</button>
+          <button type="button" class="lwd-pill secondary-desk" id="btn-d-specs">ⓘ Specs</button>
+        </div>
+
+        <!-- CENTER: HUGE GLOWING MIC ("Tap to Speak") -->
+        <div class="lwd-center">
+          <button type="button" class="lwd-mic-btn" id="btn-d-mic" title="Tap to Speak">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/>
+              <path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <span class="lwd-mic-lbl" id="d-status-text">Tap to Speak</span>
+        </div>
+
+        <!-- RIGHT CONTROLS -->
+        <div class="lwd-side lwd-right">
+          <button type="button" class="lwd-pill ask-pill" id="btn-toggle-chat">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span class="ask-pill-text">
+              <strong id="ask-fab-label">Ask Me Anything</strong>
+              <small id="ask-fab-sub">Chat with AI Expert</small>
+            </span>
+            <span class="ask-fab-dot hidden" id="ask-fab-dot"></span>
+          </button>
+
+          <label class="cc-toggle-pill" title="Toggle Subtitles">
+            <span class="cc-badge">CC</span>
+            <span class="cc-lbl">Subtitles</span>
+            <input type="checkbox" id="toggle-subtitles" checked />
+            <span class="cc-track"><i></i></span>
+          </label>
+        </div>
+      </div>
+    </footer>
+
+    <!-- FLOATING COLLAPSIBLE LIVE CONVERSATION DRAWER -->
+    <aside class="showroom-chat hidden" id="d-chat-drawer" aria-label="Chat Drawer">
+      <div class="sc-head">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <h3 id="d-chat-title">Live Conversation</h3>
+        <button type="button" class="sc-close-btn" id="btn-close-chat" title="Close Chat">✕</button>
+      </div>
+      <div class="sc-list" id="d-chat-list"></div>
+      <div class="sc-chips" id="d-suggested-chips"></div>
+      <div class="sc-input-bar">
+        <input type="text" id="d-type-input" placeholder="Ask a question..." autocomplete="off" />
+        <button type="button" id="btn-d-send" title="Ask">Ask</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- MODAL: COMPARE MODELS -->
+  <div id="k-modal-compare" class="k-modal hidden">
+    <div class="k-modal-card wide">
+      <div class="k-modal-head">
+        <h3 id="k-compare-title">Model Comparison</h3>
+        <button type="button" class="k-close" data-close="k-modal-compare">✕</button>
+      </div>
+      <div class="k-modal-body" id="k-compare-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SPECS -->
+  <div id="k-modal-specs" class="k-modal hidden">
+    <div class="k-modal-card">
+      <div class="k-modal-head">
+        <h3 id="k-specs-title">Product Specifications</h3>
+        <button type="button" class="k-close" data-close="k-modal-specs">✕</button>
+      </div>
+      <div class="k-modal-body" id="k-specs-body"></div>
+    </div>
+  </div>
+
+  <div id="k-toast" class="k-toast hidden"></div>
+
+  <script src="/static/customer.js?v=fast2"></script>
+</body>
+</html>

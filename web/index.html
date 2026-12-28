@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxDemo AI — Multilingual Live Product Experience Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Glow Meshes -->
+  <div class="bg-orb orb-violet" aria-hidden="true"></div>
+  <div class="bg-orb orb-cyan" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <!-- SLIM TOP GLASS HEADER -->
+  <header class="topbar">
+    <div class="brand" id="btn-home-brand" role="button" tabindex="0">
+      <div class="brand-logo">
+        <span class="pulse-ring"></span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">VoxDemo <em>AI</em></span>
+        <span class="brand-sub">Live Voice &amp; Demo Studio</span>
+      </div>
+    </div>
+
+    <nav class="mode-switch" aria-label="Experience Mode">
+      <button type="button" class="mode-btn active" data-mode="showroom">
+        <span class="dot-sm cyan"></span> Customer Showroom
+      </button>
+      <button type="button" class="mode-btn" data-mode="admin">
+        <span class="dot-sm violet"></span> Admin Studio
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="pill-chip" id="header-lang-pill">Auto • EN / HI</span>
+      <span class="status-pill" id="header-status-pill">
+        <span class="status-dot" id="header-status-dot"></span>
+        <span id="header-status-text">Connecting...</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- =================================================================== -->
+  <!-- EXPERIENCE A: CUSTOMER SHOWROOM MODE                                -->
+  <!-- =================================================================== -->
+  <main id="view-showroom" class="mode-view active">
+    <!-- A1: SHOWROOM CATALOG VIEW -->
+    <section id="showroom-catalog" class="sub-view active">
+      <div class="catalog-hero">
+        <div class="hero-badge">Real-Time Hindi • English • Hinglish AI Presenter</div>
+        <h1>Select a product.<br/><span class="grad-text">Watch it come alive. Talk to it live.</span></h1>
+        <p class="hero-desc">
+          Interrupt the demonstration anytime using your voice in Hindi or English. Our AI presenter answers from verified manuals and highlights the exact feature on screen in real time.
+        </p>
+        <div class="hero-actions">
+          <div class="category-pills" id="catalog-category-pills"></div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-catalog-new-product">+ Add Product</button>
+        </div>
+      </div>
+
+      <div id="catalog-grid" class="catalog-grid"></div>
+
+      <div class="roadmap-strip">
+        <span class="roadmap-label">Pluggable Future Modules</span>
+        <div class="roadmap-chips">
+          <span class="roadmap-chip">🎨 Home Paint &amp; Tile Visualizer <em>(Slot Ready)</em></span>
+          <span class="roadmap-chip">🏠 Smart Home Live Simulation <em>(Slot Ready)</em></span>
+          <span class="roadmap-chip">🧊 3D Viewer / Three.js <em>(Slot Ready)</em></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- A2: IMMERSIVE 3-ZONE LIVE DEMO STAGE -->
+    <section id="showroom-stage" class="sub-view">
+      <div class="stage-topbar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-back-catalog">
+          ← Back to Showroom
+        </button>
+        <div class="stage-product-meta">
+          <span class="stage-cat-badge" id="stage-cat-badge">SMART TV</span>
+          <h2 id="stage-product-name">Product Name</h2>
+          <span class="stage-price" id="stage-product-price"></span>
+        </div>
+        <div class="stage-quick-actions">
+          <button type="button" class="btn btn-glass btn-sm" id="btn-open-specs">Specs</button>
+          <button type="button" class="btn btn-glass btn-sm" id="btn-open-compare">Compare Models</button>
+          <button type="button" class="btn btn-violet btn-sm" id="btn-open-mp4-shortcut">Export MP4</button>
+        </div>
+      </div>
+
+      <!-- Stage Progress Strip -->
+      <div class="stage-stepper" id="stage-stepper"></div>
+
+      <!-- 3-ZONE HERO WORKSPACE -->
+      <div class="stage-3zone">
+        <!-- LEFT ZONE: Interactive Product Visualizer -->
+        <div class="glass-card zone-visual">
+          <div class="zone-visual-head">
+            <div>
+              <span class="hud-badge" id="visual-stage-badge">INTRO</span>
+              <h3 id="visual-stage-title">Stage Title</h3>
+            </div>
+            <div class="hud-action-pill hidden" id="hud-action-pill">
+              <span class="hud-pulse"></span>
+              <span id="hud-action-text">Feature Highlighted</span>
+            </div>
+          </div>
+
+          <div class="device-canvas" id="device-canvas">
+            <!-- Rendered dynamically by demo_stage.js -->
+          </div>
+
+          <div class="visual-highlights-row">
+            <ul id="visual-highlights" class="stage-bullets"></ul>
+            <div class="visual-metric-box">
+              <small>KEY HIGHLIGHT</small>
+              <strong id="visual-stage-metric">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- CENTER ZONE: Persistent Audio-Reactive AI Presenter & Voice Orb -->
+        <div class="glass-card zone-presenter">
+          <div class="presenter-state-pill" id="presenter-state-pill">
+            <span class="state-dot"></span>
+            <span id="presenter-state-text">Ready to Present</span>
+          </div>
+
+          <div class="presenter-orb-wrap" id="presenter-orb-wrap">
+            <div class="orb-ring r1"></div>
+            <div class="orb-ring r2"></div>
+            <div class="orb-ring r3"></div>
+            <img id="presenter-portrait" src="/static/assets/presenter_female.jpg" alt="AI Product Presenter" class="presenter-img" />
+          </div>
+
+          <div class="presenter-meta">
+            <div class="presenter-name" id="presenter-name">Swara / Neerja AI</div>
+            <div class="presenter-role">Bilingual Showroom Specialist</div>
+          </div>
+
+          <!-- Live Frequency Waveform -->
+          <div class="waveform-bars" id="waveform-bars" aria-hidden="true"></div>
+
+          <!-- Live Synchronized Caption Strip -->
+          <div class="caption-box">
+            <div class="caption-label" id="caption-label">LIVE CAPTION</div>
+            <p id="caption-text">Click Start Demo or press the Mic button and ask anything in Hindi or English.</p>
+          </div>
+
+          <div class="presenter-mini-controls">
+            <button type="button" class="btn btn-cyan btn-sm" id="btn-start-walkthrough">▶ Start Demo</button>
+            <button type="button" class="btn btn-glass btn-sm" id="btn-pause-resume">⏸ Pause</button>
+            <button type="button" class="btn btn-glass btn-sm" id="btn-next-stage">Next →</button>
+          </div>
+        </div>
+
+        <!-- RIGHT ZONE: Compact Bilingual Conversation Panel -->
+        <div class="glass-card zone-chat">
+          <div class="zone-chat-head">
+            <h3>Live Conversation</h3>
+            <span class="tiny-pill" id="ws-status-pill">WS Live</span>
+          </div>
+
+          <div class="suggested-chips-wrap">
+            <div class="chips-label">Try Asking (HI / EN)</div>
+            <div id="stage-suggested-chips" class="chips-row"></div>
+          </div>
+
+          <div id="chat-messages" class="chat-scroll">
+            <div class="msg-bubble bot">
+              <div class="msg-body">Namaste! Select a question or press the microphone to talk in <strong>Hindi, English, or Hinglish</strong>. I will answer and highlight the feature live.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLOATING BOTTOM VOICE CONTROL DOCK -->
+      <div class="voice-dock">
+        <div class="dock-left">
+          <select id="dock-lang" class="dock-select" title="Speech Language">
+            <option value="auto">Auto (EN / HI)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="en">English</option>
+          </select>
+          <select id="dock-gender" class="dock-select" title="Presenter Voice">
+            <option value="female">Female Voice</option>
+            <option value="male">Male Voice</option>
+          </select>
+          <label class="dock-toggle" title="Auto-speak AI replies">
+            <input type="checkbox" id="dock-autospeak" checked />
+            <span>Voice Reply</span>
+          </label>
+        </div>
+
+        <div class="dock-center">
+          <button type="button" class="mic-fab" id="btn-mic" title="Speak in Hindi, English, or Hinglish">
+            <span class="mic-pulse"></span>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/>
+              <path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-interrupt">■ Interrupt</button>
+          <div class="dock-input-wrap">
+            <input type="text" id="dock-text-input" placeholder="Or type in Hindi / English / Hinglish..." autocomplete="off" />
+            <button type="button" class="btn btn-violet btn-sm" id="btn-send-text">Ask</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- EXPERIENCE B: ADMIN STUDIO MODE (4 CLEAN TABS)                      -->
+  <!-- =================================================================== -->
+  <main id="view-admin" class="mode-view">
+    <div class="admin-shell">
+      <div class="admin-header">
+        <div>
+          <h2>Admin Studio</h2>
+          <p class="muted">Manage products, isolated knowledge bases, interactive demo stages, MP4 exports, and live insights.</p>
+        </div>
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="admin-tab active" data-tab="catalog">Product Catalogue</button>
+          <button type="button" class="admin-tab" data-tab="kb">Knowledge Base &amp; RAG</button>
+          <button type="button" class="admin-tab" data-tab="demos">Demo Studio &amp; MP4</button>
+          <button type="button" class="admin-tab" data-tab="insights">Insights &amp; Logs</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: PRODUCT CATALOGUE -->
+      <section id="tab-catalog" class="admin-panel active">
+        <div class="panel-bar">
+          <h3>Products in Showroom</h3>
+          <button type="button" class="btn btn-violet btn-sm" id="btn-admin-new-product">+ New Product</button>
+        </div>
+        <div id="admin-product-list" class="admin-product-grid"></div>
+      </section>
+
+      <!-- TAB 2: KNOWLEDGE BASE & CROSS-LINGUAL RAG LAB -->
+      <section id="tab-kb" class="admin-panel">
+        <div class="admin-split-2">
+          <div class="glass-card pad">
+            <div class="panel-bar">
+              <h3>Upload Product Knowledge</h3>
+              <select id="kb-product-select" class="dock-select"></select>
+            </div>
+
+            <div class="upload-zone">
+              <label for="kb-file-input" class="upload-label">
+                <strong>Upload PDF, TXT, or MD Manual</strong>
+                <span>Max 10 MB • SHA-256 duplicate protection • Strictly product-isolated</span>
+              </label>
+              <input type="file" id="kb-file-input" accept=".pdf,.txt,.md" />
+              <button type="button" class="btn btn-cyan btn-sm" id="btn-kb-upload">Upload &amp; Index</button>
+            </div>
+
+            <div class="divider-label">OR PASTE PRODUCT DETAILS DIRECTLY</div>
+            <input type="text" id="kb-text-title" class="form-input" placeholder="Document title (e.g., festival_offers_warranty)" />
+            <textarea id="kb-text-content" class="form-textarea" rows="5" placeholder="Paste product specs, pricing, warranty terms, or FAQs in English or Hindi..."></textarea>
+            <button type="button" class="btn btn-violet btn-sm" id="btn-kb-save-text">Index Pasted Text</button>
+
+            <h4 class="sub-head">Indexed Documents</h4>
+            <div id="kb-doc-list" class="doc-list"></div>
+          </div>
+
+          <div class="glass-card pad">
+            <h3>Cross-Lingual Hybrid RAG Tester</h3>
+            <p class="muted">Test a Hindi or Hinglish query against an English manual to verify retrieval &amp; abstention thresholds live.</p>
+            <div class="rag-test-bar">
+              <input type="text" id="rag-query-input" class="form-input" value="Is TV mein gaming ke liye kaunsa feature hai?" />
+              <button type="button" class="btn btn-cyan btn-sm" id="btn-rag-test">Run RAG</button>
+            </div>
+            <div id="rag-meta" class="rag-meta hidden"></div>
+            <div id="rag-results" class="rag-results"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DEMO STUDIO & OPTIONAL MP4 EXPORT -->
+      <section id="tab-demos" class="admin-panel">
+        <div class="admin-split-2">
+          <div class="glass-card pad">
+            <div class="panel-bar">
+              <h3>Interactive Demo Stages</h3>
+              <select id="demo-product-select" class="dock-select"></select>
+            </div>
+            <div id="demo-stages-list" class="stages-editor-list"></div>
+            <button type="button" class="btn btn-violet btn-sm" id="btn-save-stages">Save Stage Updates</button>
+          </div>
+
+          <div class="glass-card pad">
+            <h3>Optional Downloadable MP4 Export</h3>
+            <p class="muted">Generate a 1280×720 H.264/AAC studio video in <strong>English or Hindi</strong> with burned-in captions &amp; AI presenter. (Live Showroom uses instant ~2–4s voice replies.)</p>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label>Video Language</label>
+                <select id="mp4-lang" class="form-input">
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>Presenter Voice</label>
+                <select id="mp4-gender" class="form-input">
+                  <option value="female">Female Presenter</option>
+                  <option value="male">Male Presenter</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" class="btn btn-cyan" id="btn-render-mp4">Render Demo MP4</button>
+
+            <div id="mp4-progress-box" class="mp4-progress hidden">
+              <div class="progress-head">
+                <span id="mp4-progress-msg">Queued...</span>
+                <span id="mp4-progress-pct">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="mp4-progress-fill"></div></div>
+            </div>
+
+            <div id="mp4-player-box" class="mp4-player hidden">
+              <video id="mp4-video-el" controls playsinline></video>
+              <a id="mp4-download-link" class="btn btn-glass btn-sm" download>↓ Download MP4</a>
+            </div>
+
+            <h4 class="sub-head">Exported Video Library</h4>
+            <div id="mp4-library" class="doc-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: INSIGHTS, LOGS & SYSTEM STATUS -->
+      <section id="tab-insights" class="admin-panel">
+        <div class="kpi-grid" id="insights-kpis"></div>
+
+        <div class="admin-split-2" style="margin-top: 16px;">
+          <div class="glass-card pad">
+            <h3>Language &amp; Engine Breakdown</h3>
+            <div id="insights-lang-bars" class="bar-list"></div>
+            <h4 class="sub-head">System Providers Status</h4>
+            <div id="insights-system-status" class="status-grid"></div>
+          </div>
+          <div class="glass-card pad">
+            <h3>Unanswered / Abstained Questions</h3>
+            <div id="insights-unanswered" class="doc-list"></div>
+            <h4 class="sub-head">Top Customer Intents</h4>
+            <div id="insights-intents" class="bar-list"></div>
+          </div>
+        </div>
+
+        <div class="glass-card pad" style="margin-top: 16px;">
+          <div class="panel-bar">
+            <h3>Customer Conversation History</h3>
+            <button type="button" class="btn btn-glass btn-sm" id="btn-refresh-insights">↻ Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Customer Question</th>
+                  <th>Lang / Style</th>
+                  <th>Demo Action</th>
+                  <th>Status</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="insights-conv-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL: SPECS -->
+  <div id="modal-specs" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card">
+      <div class="modal-head">
+        <h3 id="specs-modal-title">Full Specifications</h3>
+        <button type="button" class="btn-icon-close" data-close="modal-specs">✕</button>
+      </div>
+      <div id="specs-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPARE MODELS -->
+  <div id="modal-compare" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card modal-wide">
+      <div class="modal-head">
+        <h3 id="compare-modal-title">Model Comparison</h3>
+        <button type="button" class="btn-icon-close" data-close="modal-compare">✕</button>
+      </div>
+      <div id="compare-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD NEW PRODUCT -->
+  <div id="modal-new-product" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card">
+      <div class="modal-head">
+        <h3>Add New Product to Showroom</h3>
+        <button type="button" class="btn-icon-close" data-close="modal-new-product">✕</button>
+      </div>
+      <form id="form-new-product" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>Product Name *</label>
+            <input type="text" id="np-name" class="form-input" required placeholder="e.g., Dyson AirPurifier V2" />
+          </div>
+          <div class="form-field">
+            <label>Category</label>
+            <select id="np-category" class="form-input">
+              <option value="smart_tv">Smart TVs</option>
+              <option value="home_appliances">Home Appliances</option>
+              <option value="audio_wearables">Audio &amp; Wearables</option>
+              <option value="custom" selected>Custom Products</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>Price Display</label>
+            <input type="text" id="np-price" class="form-input" placeholder="e.g., ₹24,999" />
+          </div>
+          <div class="form-field">
+            <label>Brand / Model</label>
+            <input type="text" id="np-brand" class="form-input" placeholder="e.g., AirPure Pro" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label>Short Tagline</label>
+          <input type="text" id="np-tagline" class="form-input" placeholder="One-line highlight for showroom card" />
+        </div>
+        <div class="form-field">
+          <label>Initial Knowledge Base Notes (English or Hindi)</label>
+          <textarea id="np-notes" class="form-textarea" rows="5" placeholder="Paste specs, price, warranty, features, and FAQs so the AI presenter can answer immediately..."></textarea>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-glass btn-sm" data-close="modal-new-product">Cancel</button>
+          <button type="submit" class="btn btn-violet btn-sm">Create &amp; Index Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/demo_stage.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
