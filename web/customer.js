@@ -591,8 +591,8 @@
       }
     };
 
-    // Play D-ID real-human lip-sync video on ALL demo slides (deduped + prefetched in background!)
-    if (state.useDidAvatar && !state.didCreditsExhausted && !needsTranslate) {
+    // Play D-ID real-human lip-sync video on ALL demo slides (always checks local cache first!)
+    if (state.useDidAvatar && !needsTranslate) {
       setStatus(lang === "hi" ? "लाइव प्रेज़ेंटर तैयार हो रहा है..." : "Activating live presenter...", true);
       try {
         const av = await requestAvatarTalk(narration, lang);
@@ -606,9 +606,9 @@
           playTalkingAvatarVideo(av.video_url, lang, onStageFinished);
           return;
         }
-        if (av.status_code === 402 || /exhausted/i.test(String(av.error || ""))) {
+        if (!state.didCreditsExhausted && (av.status_code === 402 || /exhausted/i.test(String(av.error || "")))) {
           state.didCreditsExhausted = true;
-          toast("D-ID free trial credits used up — continuing smoothly with AI voice.");
+          toast("Playing cached presenter clips — uncached slides use fast AI voice.");
         }
         console.warn("[Avatar] D-ID unavailable:", av.error);
       } catch (err) {
@@ -1207,8 +1207,8 @@
       }
     };
 
-    // Animate the SINGLE waist-up blue-blazer presenter for live grounded answers & greetings!
-    if (state.useDidAvatar && !state.didCreditsExhausted && data.grounded && data.answer) {
+    // Always check local cache first even if free credits ran out!
+    if (state.useDidAvatar && data.grounded && data.answer) {
       setStatus(data.detected_lang === "hi" ? "लाइव प्रेज़ेंटर बोलने की तैयारी..." : "Activating live presenter...", true);
       try {
         const av = await requestAvatarTalk(data.answer.slice(0, 640), data.detected_lang || state.lang);
@@ -1216,9 +1216,9 @@
           playTalkingAvatarVideo(av.video_url, data.detected_lang || state.lang, afterAnswer);
           return;
         }
-        if (av.status_code === 402 || /exhausted/i.test(String(av.error || ""))) {
+        if (!state.didCreditsExhausted && (av.status_code === 402 || /exhausted/i.test(String(av.error || "")))) {
           state.didCreditsExhausted = true;
-          toast("D-ID free trial credits used up — continuing smoothly with AI voice.");
+          toast("Playing cached presenter clips — uncached slides use fast AI voice.");
         }
       } catch {}
     }

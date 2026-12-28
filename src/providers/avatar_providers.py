@@ -33,6 +33,7 @@ logger = get_logger("voxdemo.did")
 
 DID_BASE = "https://api.d-id.com"
 _UPLOADED_IMAGE_CACHE: dict[str, str] = {}
+_DID_EXHAUSTED = False
 
 
 def _auth_header(api_key: str) -> str:
@@ -130,19 +131,33 @@ class DIDAvatarProvider:
         if not img_path.exists():
             img_path = ASSETS_DIR / "presenter_showroom_waist.jpg"
 
+        # Check requested image cache first, then fallback to already-cached presenter MP4s
+        # so pre-rendered jury demo videos play INSTANTLY with ZERO extra D-ID credits!
+        candidate_imgs = [img_path.name]
+        for alt in ("presenter_female.jpg", "presenter_showroom_waist.jpg", "showroom_living_room.jpg"):
+            if alt not in candidate_imgs:
+                candidate_imgs.append(alt)
+
+        for cname in candidate_imgs:
+            digest = hashlib.sha1(f"{cname}:{voice_id}:{clean_text}".encode("utf-8")).hexdigest()[:16]
+            local_mp4 = AVATAR_CACHE_DIR / f"did_{digest}.mp4"
+            if local_mp4.exists() and local_mp4.stat().st_size > 10_000:
+                return {
+                    "ok": True,
+                    "video_url": f"/outputs/avatar_cache/{local_mp4.name}",
+                    "cached": True,
+                    "voice": voice_id,
+                    "provider": "d-id-cached",
+                }
+
         digest = hashlib.sha1(f"{img_path.name}:{voice_id}:{clean_text}".encode("utf-8")).hexdigest()[:16]
         local_mp4 = AVATAR_CACHE_DIR / f"did_{digest}.mp4"
-        if local_mp4.exists() and local_mp4.stat().st_size > 10_000:
-            return {
-                "ok": True,
-                "video_url": f"/outputs/avatar_cache/{local_mp4.name}",
-                "cached": True,
-                "voice": voice_id,
-                "provider": "d-id-cached",
-            }
 
+        global _DID_EXHAUSTED
         if not self.is_configured:
             return {"ok": False, "error": "DID_API_KEY not configured"}
+        if _DID_EXHAUSTED:
+            return {"ok": False, "error": "D-ID free trial credits exhausted", "status_code": 402}
 
         try:
             source_url = self._ensure_source_url(img_path)
@@ -164,6 +179,7 @@ class DIDAvatarProvider:
             with httpx.Client(timeout=25.0) as client:
                 create_res = client.post(f"{DID_BASE}/talks", headers=self._headers(json_body=True), json=payload)
             if create_res.status_code == 402:
+                _DID_EXHAUSTED = True
                 return {"ok": False, "error": "D-ID free trial credits exhausted", "status_code": 402}
             if create_res.status_code not in (200, 201):
                 logger.warning("D-ID create failed (%s): %s", create_res.status_code, create_res.text[:240])
