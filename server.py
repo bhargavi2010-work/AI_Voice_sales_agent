@@ -30,6 +30,10 @@ from src.config import (
     ALLOWED_AUDIO_EXTENSIONS,
     ALLOWED_DOC_EXTENSIONS,
     ALLOWED_IMAGE_EXTENSIONS,
+    ALLOWED_ORIGINS,
+    ALLOWED_OUTPUT_EXTENSIONS,
+    AUDIO_TMP_DIR,
+    AVATAR_CACHE_DIR,
     AVAILABLE_VOICES,
     DEFAULT_LANGUAGE,
     DEFAULT_PRESENTER_GENDER,
@@ -46,10 +50,12 @@ from src.config import (
     PORT,
     SCENE_PRESETS,
     SUPPORTED_LANGUAGES,
+    VIDEO_DIR,
     WEB_DIR,
     can_reach_edge_tts,
     can_reach_gemini,
     get_logger,
+    has_valid_echo_config,
     has_valid_gemini_key,
 )
 from src.database import db
@@ -57,7 +63,9 @@ from src.engines.conversation import LiveConversationEngine
 from src.engines.demonstration import InteractiveDemoEngine
 from src.engines.intelligence import ProductIntelligenceEngine
 from src.providers.avatar_providers import DIDAvatarProvider
+from src.providers.did_echo_provider import DIDEchoProvider
 from src.providers.gemini_providers import GeminiSTTProvider
+from src.providers.livekit_service import echo_manager, resolve_safe_audio_path
 from src.seed import ensure_seeded
 from src.video_generator import render_demo_video
 
@@ -65,6 +73,9 @@ logger = get_logger("voxdemo.server")
 
 _VIDEO_LOCK = asyncio.Lock()
 _ADMIN_TOKENS: dict[str, float] = {}
+_LOGIN_FAILURES: dict[str, list[float]] = {}
+_LOGIN_MAX_ATTEMPTS = 8
+_LOGIN_WINDOW_SEC = 300
 _SESSION_TTL = 60 * 60 * 24  # 24 hours
 ADMIN_COOKIE_NAME = "voxdemo_admin_session"
 
@@ -72,29 +83,57 @@ ADMIN_COOKIE_NAME = "voxdemo_admin_session"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ensure_seeded(db)
-    logger.info("VoxDemo AI initialized (Gemini=%s, 2-sided mode active)", has_valid_gemini_key())
+    logger.info("VoxDemo AI initialized (Gemini=%s, Echo=%s, 2-sided mode active)", has_valid_gemini_key(), has_valid_echo_config())
     logger.info("Open Customer TV View: http://localhost:%s/  |  Admin Panel: http://localhost:%s/admin", PORT, PORT)
     yield
 
 
 app = FastAPI(
     title="VoxDemo AI — 2-Sided Multilingual Live Product Experience API",
-    version="2.0.0",
+    version="2.1.0",
     description="Separate Customer Showroom Kiosk (/) & Protected Admin Control Panel (/admin).",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
 app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
-app.mount("/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs")
 app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
+
+
+# Restricted safe /outputs handler (allows ONLY media extensions in known subdirs!)
+_SAFE_OUTPUT_DIRS = {
+    "audio": AUDIO_TMP_DIR.resolve(),
+    "avatar_cache": AVATAR_CACHE_DIR.resolve(),
+    "videos": VIDEO_DIR.resolve(),
+}
+
+
+@app.get("/outputs/{subdir}/{filename}")
+async def serve_safe_output(subdir: str, filename: str):
+    base = _SAFE_OUTPUT_DIRS.get(subdir)
+    if not base or ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=403, detail="Forbidden output path.")
+    candidate = (base / filename).resolve()
+    if candidate.parent != base or candidate.suffix.lower() not in ALLOWED_OUTPUT_EXTENSIONS:
+        raise HTTPException(status_code=403, detail="Output file type not permitted.")
+    if not candidate.exists() or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="Output file not found.")
+    return FileResponse(str(candidate))
+
+
+def _validate_session_ownership(session_id: str | None, product_key: str) -> None:
+    if not session_id:
+        return
+    sess = db.get_session(session_id)
+    if sess and sess.get("product_key") and sess["product_key"] != product_key:
+        raise HTTPException(status_code=403, detail="Session does not belong to the selected product.")
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +292,21 @@ class AvatarTalkRequest(BaseModel):
     source_image: str | None = None
 
 
+class EchoSessionRequest(BaseModel):
+    session_id: str = Field(..., min_length=4, max_length=128)
+    product_key: str | None = None
+
+
+class EchoStreamRequest(BaseModel):
+    session_id: str = Field(..., min_length=4, max_length=128)
+    audio_ref: str = Field(..., min_length=3, max_length=256)
+    interrupt_first: bool = False
+
+
+class EchoControlRequest(BaseModel):
+    session_id: str = Field(..., min_length=4, max_length=128)
+
+
 class SettingsUpdateRequest(BaseModel):
     default_language: str | None = None
     default_tts_voice: str | None = None
@@ -362,6 +416,7 @@ async def get_public_config() -> dict[str, Any]:
             "enable_live_demo": settings.get("enable_live_demo", True),
             "allow_interrupt": settings.get("allow_interrupt", True),
             "use_did_avatar": bool(settings.get("use_did_avatar", True) and did.is_configured),
+            "echo_enabled": bool(settings.get("use_did_avatar", True) and echo_manager.get_public_status().get("enabled")),
             "idle_reset_seconds": settings.get("idle_reset_seconds", 120),
         },
     }
@@ -389,9 +444,18 @@ async def get_config() -> dict[str, Any]:
 # Admin Authentication Endpoints
 # ---------------------------------------------------------------------------
 @app.post("/api/admin/login")
-async def admin_login(req: AdminLoginRequest, response: Response) -> dict[str, Any]:
+async def admin_login(req: AdminLoginRequest, request: Request, response: Response) -> dict[str, Any]:
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    attempts = [t for t in _LOGIN_FAILURES.get(client_ip, []) if (now - t) < _LOGIN_WINDOW_SEC]
+    if len(attempts) >= _LOGIN_MAX_ATTEMPTS:
+        _LOGIN_FAILURES[client_ip] = attempts
+        raise HTTPException(status_code=429, detail="Too many failed login attempts. Try again in 5 minutes.")
     if not secrets.compare_digest(req.password, ADMIN_PASSWORD):
+        attempts.append(now)
+        _LOGIN_FAILURES[client_ip] = attempts
         raise HTTPException(status_code=401, detail="Invalid Admin password / PIN.")
+    _LOGIN_FAILURES.pop(client_ip, None)
     token = secrets.token_urlsafe(32)
     _ADMIN_TOKENS[token] = time.time() + _SESSION_TTL
     response.set_cookie(
@@ -803,6 +867,7 @@ async def speech_to_text(audio: UploadFile = File(...), language_hint: str = For
 @app.post("/api/voice/turn")
 async def process_voice_turn(req: VoiceTurnRequest) -> dict[str, Any]:
     _require_product(req.product_key)
+    _validate_session_ownership(req.session_id, req.product_key)
     settings = db.get_settings()
     voice_ov = req.voice_override
     engine = LiveConversationEngine(db)
@@ -867,6 +932,51 @@ async def create_avatar_talk(req: AvatarTalkRequest) -> dict[str, Any]:
     return result
 
 
+@app.get("/api/avatar/echo/status")
+async def echo_status(session_id: str | None = None) -> dict[str, Any]:
+    return echo_manager.get_public_status(app_session_id=session_id)
+
+
+@app.post("/api/avatar/echo/session")
+async def create_echo_session(req: EchoSessionRequest) -> dict[str, Any]:
+    """Create a real-time D-ID Echo Session; NEVER exposes server `echo_token`!"""
+    if req.product_key:
+        _require_product(req.product_key)
+        _validate_session_ownership(req.session_id, req.product_key)
+    if not db.get_settings().get("use_did_avatar", True):
+        raise HTTPException(status_code=503, detail="Live presenter is disabled in Admin Settings.")
+    try:
+        creds = await echo_manager.start_session(req.session_id)
+        return {"ok": True, **creds}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/api/avatar/echo/stream")
+async def stream_echo_audio(req: EchoStreamRequest) -> dict[str, Any]:
+    """Publish a validated server-generated MP3/WAV utterance to LiveKit `did.audio-stream`."""
+    try:
+        resolve_safe_audio_path(req.audio_ref)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    try:
+        return await echo_manager.stream_audio_ref(req.session_id, req.audio_ref, interrupt_first=req.interrupt_first)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/api/avatar/echo/interrupt")
+async def interrupt_echo_audio(req: EchoControlRequest) -> dict[str, Any]:
+    return await echo_manager.interrupt(req.session_id)
+
+
+@app.post("/api/avatar/echo/close")
+async def close_echo_audio(req: EchoControlRequest) -> dict[str, Any]:
+    return await echo_manager.close_session(req.session_id)
+
+
 @app.post("/api/tts")
 async def synthesize_tts_clip(req: TTSRequest) -> dict[str, Any]:
     """Fast cached multilingual Neural TTS (EN/HI/DE/FR/ES) with optional Gemini translation for demo narration."""
@@ -901,6 +1011,8 @@ async def synthesize_tts_clip(req: TTSRequest) -> dict[str, Any]:
 
     tts = EdgeTTSProvider()
     res = await asyncio.to_thread(tts.synthesize, spoken_text, base_path, lang, gender, None)
+    if res.audio_path is None:
+        return {"audio_url": None, "spoken_text": spoken_text, "engine": res.engine, "voice": res.voice, "language": lang}
     try:
         txt_cache.write_text(spoken_text, encoding="utf-8")
     except Exception:
@@ -919,7 +1031,52 @@ async def submit_feedback(conversation_id: int, req: FeedbackRequest) -> dict[st
 async def voice_websocket(ws: WebSocket, session_id: str) -> None:
     await ws.accept()
     active_turn_id = 0
+    active_task: asyncio.Task | None = None
     await ws.send_json({"event": "connected", "session_id": session_id})
+
+    async def _cancel_active_turn() -> None:
+        nonlocal active_task
+        if active_task and not active_task.done():
+            active_task.cancel()
+            try:
+                await active_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        active_task = None
+
+    async def _run_turn(
+        my_turn: int,
+        product_key: str,
+        question: str,
+        language_hint: str,
+        detected_style_hint: Any,
+        presenter_gender: str,
+        generate_audio: bool,
+        voice_override: Any,
+    ) -> None:
+        engine = LiveConversationEngine(db)
+        try:
+            turn = await asyncio.to_thread(
+                engine.process_turn,
+                product_key,
+                question,
+                session_id,
+                language_hint,
+                detected_style_hint,
+                presenter_gender,
+                generate_audio,
+                voice_override,
+            )
+            if my_turn == active_turn_id:
+                await ws.send_json({"event": "turn_result", "turn_id": my_turn, "data": turn.to_dict()})
+        except asyncio.CancelledError:
+            logger.info("WebSocket turn %s cancelled by barge-in (session=%s)", my_turn, session_id)
+            raise
+        except Exception as exc:
+            if my_turn == active_turn_id:
+                logger.exception("WebSocket turn error")
+                await ws.send_json({"event": "error", "message": str(exc)[:200]})
+
     try:
         while True:
             raw = await ws.receive_text()
@@ -932,6 +1089,8 @@ async def voice_websocket(ws: WebSocket, session_id: str) -> None:
             mtype = msg.get("type", "")
             if mtype == "interrupt":
                 active_turn_id += 1
+                await _cancel_active_turn()
+                await echo_manager.interrupt(session_id)
                 await ws.send_json({"event": "interrupted", "turn_id": active_turn_id})
                 continue
             if mtype == "set_stage":
@@ -945,31 +1104,31 @@ async def voice_websocket(ws: WebSocket, session_id: str) -> None:
             if mtype == "text_turn":
                 active_turn_id += 1
                 my_turn = active_turn_id
+                await _cancel_active_turn()
                 product_key = str(msg.get("product_key", "")).strip()
                 question = str(msg.get("question", "")).strip()
                 if not product_key or not question:
                     await ws.send_json({"event": "error", "message": "product_key and question required."})
                     continue
+                sess = db.get_session(session_id)
+                if sess and sess.get("product_key") and sess["product_key"] != product_key:
+                    await ws.send_json({"event": "error", "message": "Session does not belong to the selected product."})
+                    continue
                 await ws.send_json({"event": "thinking", "turn_id": my_turn, "question": question})
-                engine = LiveConversationEngine(db)
-                try:
-                    turn = await asyncio.to_thread(
-                        engine.process_turn,
-                        product_key,
-                        question,
-                        session_id,
-                        str(msg.get("language_hint", "auto")),
-                        msg.get("detected_style_hint"),
-                        str(msg.get("presenter_gender", "female")),
-                        bool(msg.get("generate_audio", True)),
-                        msg.get("voice_override"),
+                active_task = asyncio.create_task(
+                    _run_turn(
+                        my_turn=my_turn,
+                        product_key=product_key,
+                        question=question,
+                        language_hint=str(msg.get("language_hint", "auto")),
+                        detected_style_hint=msg.get("detected_style_hint"),
+                        presenter_gender=str(msg.get("presenter_gender", "female")),
+                        generate_audio=bool(msg.get("generate_audio", True)),
+                        voice_override=msg.get("voice_override"),
                     )
-                    if my_turn == active_turn_id:
-                        await ws.send_json({"event": "turn_result", "turn_id": my_turn, "data": turn.to_dict()})
-                except Exception as exc:
-                    logger.exception("WebSocket turn error")
-                    await ws.send_json({"event": "error", "message": str(exc)[:200]})
+                )
     except WebSocketDisconnect:
+        await _cancel_active_turn()
         logger.info("WebSocket closed: %s", session_id)
 
 

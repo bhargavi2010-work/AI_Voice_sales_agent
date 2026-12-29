@@ -39,6 +39,8 @@
     activeAudio: null,
     activeVideo: null,
     useDidAvatar: false,
+    echoEnabled: false,
+    echoActive: false,
     didCreditsExhausted: false,
     avatarPromises: new Map(),
     audioCtx: null,
@@ -261,6 +263,7 @@
       state.gender = cfg.settings?.default_presenter_gender || "female";
       state.idleSeconds = Number(cfg.settings?.idle_reset_seconds ?? 120);
       state.useDidAvatar = Boolean(cfg.settings?.use_did_avatar);
+      state.echoEnabled = Boolean(cfg.settings?.echo_enabled);
       if (cfg.settings?.default_language && LANG_META[cfg.settings.default_language]) {
         applyLang(cfg.settings.default_language);
       } else {
@@ -299,8 +302,8 @@
     $("btn-start-exploring").addEventListener("click", () => showScreen("catalogue"));
     $("btn-cat-home").addEventListener("click", () => showScreen("welcome"));
     $("cat-brand-home").addEventListener("click", () => showScreen("welcome"));
-    $("btn-demo-home").addEventListener("click", () => showScreen("welcome"));
-    $("btn-demo-back").addEventListener("click", () => showScreen("catalogue"));
+    $("btn-demo-home").addEventListener("click", () => { window.VoxDemoEcho?.close(); state.echoActive = false; showScreen("welcome"); });
+    $("btn-demo-back").addEventListener("click", () => { window.VoxDemoEcho?.close(); state.echoActive = false; showScreen("catalogue"); });
 
     $("k-search-input").addEventListener("input", () => renderCatalogue());
 
@@ -425,6 +428,13 @@
       }).catch(() => {});
 
       connectWS(state.sessionId);
+      // Connect real-time D-ID Echo LiveKit room if configured (falls back cleanly to cached Talks MP4!)
+      state.echoActive = false;
+      if (state.echoEnabled && window.VoxDemoEcho) {
+        window.VoxDemoEcho.connect(state.sessionId, key, $("d-avatar-video"), () => {
+          state.echoActive = false;
+        }).then((ok) => { state.echoActive = Boolean(ok); });
+      }
 
       $("d-product-name").textContent = state.activeProduct.name;
       $("d-product-price").textContent = state.activeProduct.price_display || "";
@@ -590,6 +600,39 @@
         setStatus(I18N[state.lang].tapPrompt, false);
       }
     };
+
+    // When Real-Time D-ID Echo is connected, stream Edge TTS MP3 straight to LiveKit!
+    if (state.echoActive && window.VoxDemoEcho) {
+      try {
+        const res = await api("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: narration,
+            language: lang,
+            presenter_gender: state.gender,
+            translate: needsTranslate,
+            cache_key: `${state.activeProduct.key}:${sc.stage_key}:${lang}:${state.gender}:${includeWelcome ? "w" : "s"}`,
+          }),
+        });
+        if (mySeq !== state.demoSeqId || state.isPaused || state.isRecording) return;
+        if (res.spoken_text) $("d-caption-text").textContent = res.spoken_text;
+        state.walkthroughAudioUrl = res.audio_url;
+        state.walkthroughNarration = res.spoken_text || narration;
+        state.answeringQuestion = false;
+        if (res.audio_url) {
+          const streamed = await window.VoxDemoEcho.streamAudio(res.audio_url, true);
+          if (streamed) {
+            const estMs = Math.max(3000, Math.min(22000, (res.spoken_text || narration).split(/\s+/).length * 360));
+            setStatus(I18N[lang]?.speaking || "Speaking...", true);
+            state.demoTimer = setTimeout(onStageFinished, estMs);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("[Echo] Stream fallback to Talks/TTS:", err);
+      }
+    }
 
     // Play D-ID real-human lip-sync video on ALL demo slides (always checks local cache first!)
     if (state.useDidAvatar && !needsTranslate) {
@@ -850,8 +893,10 @@
     state.resumeBookmark = {
       stageIdx: state.activeStageIdx,
       audioUrl: state.walkthroughAudioUrl,
+      isEcho: Boolean(state.echoActive),
       isVideo: Boolean(state.activeVideo || String(state.walkthroughAudioUrl || "").toLowerCase().includes(".mp4")),
-      currentTime: savedTime,
+      completedSentenceIndex: 0,
+      currentTime: state.echoActive ? 0 : savedTime,
       narration: state.walkthroughNarration,
       lang: state.lang,
     };
@@ -882,7 +927,7 @@
       }
     };
 
-    if (bm.audioUrl && bm.currentTime > 0.1) {
+    if (!bm.isEcho && bm.audioUrl && bm.currentTime > 0.1) {
       setStatus(bm.lang === "hi" ? "डेमो फिर से जारी कर रहे हैं..." : "Continuing demo where we stopped...", true);
       if (bm.isVideo || String(bm.audioUrl).toLowerCase().includes(".mp4")) {
         playTalkingAvatarVideo(bm.audioUrl, bm.lang, onFinished, bm.currentTime);
@@ -890,6 +935,7 @@
         playReplyAudio(bm.audioUrl, bm.lang, onFinished, bm.currentTime);
       }
     } else {
+      // Safe segment boundary resume for live Echo streams (and start-of-stage fallback)
       playWalkthroughStage(bm.stageIdx, false);
     }
   }
@@ -901,6 +947,9 @@
       state.resumeBookmark = null;
     }
     state.demoSeqId += 1;
+    if (state.echoActive && window.VoxDemoEcho) {
+      window.VoxDemoEcho.interrupt();
+    }
     if (!preserveBookmark) state.walkthroughActive = false;
     state.isPaused = false;
     setStopButtonState(false);
@@ -1207,6 +1256,17 @@
       }
     };
 
+    // Preferred real-time path: stream Edge TTS MP3 straight into D-ID Echo (works for abstentions too!)
+    if (state.echoActive && window.VoxDemoEcho && data.audio_url) {
+      const streamed = await window.VoxDemoEcho.streamAudio(data.audio_url, true);
+      if (streamed) {
+        const estMs = Math.max(2500, Math.min(20000, String(data.answer || "").split(/\s+/).length * 360));
+        setStatus(I18N[data.detected_lang]?.speaking || "Speaking...", true);
+        state.demoTimer = setTimeout(afterAnswer, estMs);
+        return;
+      }
+    }
+
     // Always check local cache first even if free credits ran out!
     if (state.useDidAvatar && data.grounded && data.answer) {
       setStatus(data.detected_lang === "hi" ? "लाइव प्रेज़ेंटर बोलने की तैयारी..." : "Activating live presenter...", true);
@@ -1223,8 +1283,19 @@
       } catch {}
     }
 
-    if (data.audio_url) playReplyAudio(data.audio_url, data.detected_lang, afterAnswer);
-    else afterAnswer();
+    if (data.audio_url) {
+      playReplyAudio(data.audio_url, data.detected_lang, afterAnswer);
+    } else if (data.answer && "speechSynthesis" in window) {
+      // Clean browser speech synthesis fallback when server TTS is unavailable (never a 220 Hz beep!)
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(data.answer);
+      u.lang = (LANG_META[data.detected_lang] || LANG_META.en).speech;
+      u.onend = afterAnswer;
+      u.onerror = afterAnswer;
+      window.speechSynthesis.speak(u);
+    } else {
+      afterAnswer();
+    }
   }
 
   function applyDemoAction(action) {

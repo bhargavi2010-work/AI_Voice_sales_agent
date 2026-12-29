@@ -1,13 +1,15 @@
-"""Text-to-Speech providers: Free Microsoft Neural TTS (edge-tts) + offline Windows SAPI5 fallback."""
+"""Text-to-Speech providers: Free Microsoft Neural TTS (edge-tts) + Windows SAPI5 fallback.
+
+When server-side TTS is unavailable (e.g., offline Linux container), returns
+`engine='unavailable'` with `audio_path=None` so the browser can use Web Speech
+Synthesis instead of playing a synthetic beep tone.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-import math
-import struct
 import subprocess
-import wave
 from pathlib import Path
 
 from src.config import can_reach_edge_tts, get_logger, resolve_tts_voice
@@ -56,25 +58,8 @@ def _windows_sapi_wav(text: str, wav_path: Path) -> bool:
         return False
 
 
-def _silent_wave_fallback(text: str, wav_path: Path) -> None:
-    """Last-resort clean WAV tone/silence so offline CI never crashes."""
-    sr = 16000
-    dur = max(1.5, min(6.0, len(text.split()) * 0.28))
-    n = int(sr * dur)
-    with wave.open(str(wav_path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
-        frames = bytearray()
-        for i in range(n):
-            env = 0.04 * math.sin(2.0 * math.pi * 4.0 * i / sr)
-            sample = int(max(-32767, min(32767, env * math.sin(2.0 * math.pi * 220.0 * i / sr) * 32767)))
-            frames.extend(struct.pack("<h", sample))
-        wf.writeframes(bytes(frames))
-
-
 class EdgeTTSProvider(TTSProvider):
-    """High-quality free Neural TTS supporting Hindi (Swara/Madhur) and English (Neerja/Prabhat/Aria/Guy)."""
+    """High-quality free Neural TTS supporting EN/HI/DE/FR/ES Male & Female voices."""
 
     def synthesize(
         self,
@@ -98,10 +83,11 @@ class EdgeTTSProvider(TTSProvider):
                 if mp3_path.exists() and mp3_path.stat().st_size >= 400:
                     return TTSResult(audio_path=mp3_path, engine="edge-tts", voice=voice, language=language)
             except Exception as exc:
-                logger.warning("edge-tts failed (%s), using offline fallback", exc)
+                logger.warning("edge-tts failed (%s), trying OS fallback", exc)
 
         wav_path = output_path.with_suffix(".wav")
         if _windows_sapi_wav(clean, wav_path):
             return TTSResult(audio_path=wav_path, engine="windows-sapi5", voice="system-sapi5", language=language)
-        _silent_wave_fallback(clean, wav_path)
-        return TTSResult(audio_path=wav_path, engine="synthetic-offline", voice="offline", language=language)
+
+        logger.warning("Server TTS unavailable for lang=%s; signaling browser speech synthesis fallback.", language)
+        return TTSResult(audio_path=None, engine="unavailable", voice="browser-speech", language=language)

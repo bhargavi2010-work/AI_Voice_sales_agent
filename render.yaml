@@ -15,5 +15,7 @@ services:
         value: en-US-AriaNeural
       - key: DID_API_KEY
         sync: false
+      - key: DID_AGENT_ID
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false

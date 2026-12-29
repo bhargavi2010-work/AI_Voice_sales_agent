@@ -107,11 +107,12 @@ def run_tests() -> None:
             },
         ).json()
         assert turn["grounded"] is True and turn["demo_action"]["target"] == "gaming_mode", turn
+        buds_sess = client.post("/api/sessions", json={"product_key": "novabeat_pro_buds", "preferred_lang": "en"}).json()["session"]
         abstain = client.post(
             "/api/voice/turn",
             json={
                 "product_key": "novabeat_pro_buds",
-                "session_id": sess["session_id"],
+                "session_id": buds_sess["session_id"],
                 "question": "Do you sell airplane tickets to Tokyo?",
                 "generate_audio": False,
             },
@@ -121,7 +122,8 @@ def run_tests() -> None:
         print("[PASS] 7. Live Hinglish turn, gaming_mode action & strict abstention verified")
 
         # 8. WebSocket barge-in interrupt & turn sync
-        with client.websocket_connect(f"/ws/voice/{sess['session_id']}") as ws:
+        phone_sess = client.post("/api/sessions", json={"product_key": "auraphone_16_pro", "preferred_lang": "en"}).json()["session"]
+        with client.websocket_connect(f"/ws/voice/{phone_sess['session_id']}") as ws:
             assert ws.receive_json()["event"] == "connected"
             ws.send_json({"type": "interrupt"})
             assert ws.receive_json()["event"] == "interrupted"
@@ -170,7 +172,74 @@ def run_tests() -> None:
         passed += 1
         print("[PASS] 10. Admin product CRUD + real photo upload + cleanup verified")
 
-        print(f"\nALL {passed}/10 V2 AUTOMATED TESTS PASSED!")
+        # 11. Multilingual greetings & small talk (mixed product questions still hit RAG!)
+        from src.engines.conversation import detect_greeting
+        assert detect_greeting("Good morning!") == "good_morning"
+        assert detect_greeting("Namaste") == "hello"
+        assert detect_greeting("Good morning, what is the price of this TV?") is None
+        g_turn = client.post(
+            "/api/voice/turn",
+            json={"product_key": "lumina_oled_tv", "question": "Good morning!", "language_hint": "en", "generate_audio": False},
+        ).json()
+        assert g_turn["intent"] == "greeting" and g_turn["grounded"] is True
+        passed += 1
+        print("[PASS] 11. Multilingual greeting handler & mixed-query RAG routing verified")
+
+        # 12. TTS fallback returns clean 'unavailable' instead of synthetic 220 Hz tone
+        from unittest.mock import patch
+        from src.providers.tts_providers import EdgeTTSProvider
+        with patch("src.providers.tts_providers.can_reach_edge_tts", return_value=False), \
+             patch("src.providers.tts_providers._windows_sapi_wav", return_value=False):
+            tts_out = EdgeTTSProvider().synthesize("hello", ROOT / "outputs" / "audio" / "ci_test_unavail", language="en")
+        assert tts_out.audio_path is None and tts_out.engine == "unavailable"
+        passed += 1
+        print("[PASS] 12. TTS unavailable fallback (no synthetic 220Hz tone) verified")
+
+        # 13. Restricted /outputs rejects non-media extensions & traversal
+        assert client.get("/outputs/avatar_cache/src_presenter_female.jpg.url").status_code == 403
+        assert client.get("/outputs/audio/test.txt").status_code == 403
+        passed += 1
+        print("[PASS] 13. Restricted /outputs extension & path guardrails verified")
+
+        # 14. Session-to-product ownership validation
+        mismatch = client.post(
+            "/api/voice/turn",
+            json={"product_key": "aerocool_smart_ac", "session_id": sess["session_id"], "question": "What is the price?", "generate_audio": False},
+        )
+        assert mismatch.status_code == 403
+        passed += 1
+        print("[PASS] 14. Session-to-product ownership validation verified")
+
+        # 15. Echo security: rejects arbitrary paths/URLs & never exposes echo_token
+        from src.providers.did_echo_provider import EchoSessionCredentials
+        creds = EchoSessionCredentials(
+            did_session_id="sess_1",
+            session_url="wss://example.com/room/r1",
+            session_token="pub_tok",
+            echo_token="SECRET_ECHO_TOKEN",
+        )
+        assert "echo_token" not in creds.public_dict()
+        assert client.post("/api/avatar/echo/stream", json={"session_id": sess["session_id"], "audio_ref": "/etc/passwd"}).status_code == 400
+        assert client.post("/api/avatar/echo/stream", json={"session_id": sess["session_id"], "audio_ref": "https://evil.example/a.mp3"}).status_code == 400
+        assert client.post("/api/avatar/echo/stream", json={"session_id": sess["session_id"], "audio_ref": "../.env"}).status_code == 400
+        echo_st = client.get("/api/avatar/echo/status")
+        assert echo_st.status_code == 200 and "echo_token" not in echo_st.text
+        passed += 1
+        print("[PASS] 15. D-ID Echo security & echo_token isolation verified")
+
+        # 16. Admin login rate limiting returns 429 after repeated failures
+        import server as srv
+        srv._LOGIN_FAILURES.clear()
+        codes = []
+        for _ in range(9):
+            r = client.post("/api/admin/login", json={"password": "wrong_password_123"})
+            codes.append(r.status_code)
+        assert 401 in codes and codes[-1] == 429
+        srv._LOGIN_FAILURES.clear()
+        passed += 1
+        print("[PASS] 16. Admin login rate limiting (429) verified")
+
+        print(f"\nALL {passed}/16 V2.1 AUTOMATED TESTS PASSED!")
 
 
 if __name__ == "__main__":

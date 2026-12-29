@@ -27,7 +27,7 @@ class STTResult:
 
 @dataclass
 class TTSResult:
-    audio_path: Path
+    audio_path: Path | None
     engine: str
     voice: str
     language: str

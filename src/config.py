@@ -36,8 +36,9 @@ GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 GEMINI_STT_MODEL: str = os.getenv("GEMINI_STT_MODEL", GEMINI_MODEL).strip()
 GEMINI_EMBEDDING_MODEL: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001").strip()
 
-# Real-Human Talking Avatar Provider (D-ID 14-day free trial / optional)
+# Real-Human Talking Avatar Provider (D-ID Echo real-time + Talks fallback)
 DID_API_KEY: str = os.getenv("DID_API_KEY", "").strip()
+DID_AGENT_ID: str = os.getenv("DID_AGENT_ID", "").strip()
 HEYGEN_API_KEY: str = os.getenv("HEYGEN_API_KEY", "").strip()
 
 
@@ -45,10 +46,32 @@ def has_valid_did_key(api_key: str | None = None) -> bool:
     key = (api_key if api_key is not None else DID_API_KEY).strip()
     return bool(key) and ":" in key and len(key) >= 16
 
+
+def has_valid_echo_config(api_key: str | None = None, agent_id: str | None = None) -> bool:
+    aid = (agent_id if agent_id is not None else DID_AGENT_ID).strip()
+    return has_valid_did_key(api_key) and bool(aid) and len(aid) >= 4
+
+
 # Server & Admin Security
 HOST: str = os.getenv("HOST", "0.0.0.0")
 PORT: int = int(os.getenv("PORT", "8080"))
 ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "admin123").strip()
+
+# Safe CORS Origins (never combine wildcard '*' with allow_credentials=True)
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "").strip()
+_render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+if _raw_origins:
+    ALLOWED_ORIGINS: list[str] = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip()]
+else:
+    ALLOWED_ORIGINS = [
+        f"http://localhost:{PORT}",
+        f"http://127.0.0.1:{PORT}",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+    ]
+    if _render_url:
+        ALLOWED_ORIGINS.append(_render_url)
+ALLOWED_OUTPUT_EXTENSIONS: set[str] = {".mp3", ".wav", ".mp4", ".ogg", ".webm"}
 
 # RAG Parameters
 CHUNK_SIZE: int = 700

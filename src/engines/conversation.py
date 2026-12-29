@@ -598,8 +598,9 @@ Return JSON:
                 gender=presenter_gender,
                 voice_override=voice_override,
             )
-            audio_filename = res.audio_path.name
-            audio_url = f"/outputs/audio/{audio_filename}"
+            if res.audio_path is not None:
+                audio_filename = res.audio_path.name
+                audio_url = f"/outputs/audio/{audio_filename}"
             audio_engine = res.engine
             voice_used = res.voice
 

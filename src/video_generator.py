@@ -203,6 +203,8 @@ def render_demo_video(
                 gender=presenter_gender,
                 voice_override=voice_override,
             )
+            if tts_res.audio_path is None:
+                raise RuntimeError("Server TTS audio unavailable for video export (check network connectivity to edge-tts).")
             dur, env = _extract_envelope(tts_res.audio_path, fps=VIDEO_FPS)
             audio_parts.append(tts_res.audio_path)
             scene_meta.append((sc, dur, env))
